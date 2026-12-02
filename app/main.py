@@ -1,0 +1,33 @@
+"""CLI entry point: python -m app.main --csv data/yourfile.csv"""
+import argparse
+from app.data import load_returns
+from app.statistics import describe_returns
+from app.pca import analyze_pca
+from app.forecasting import evaluate_forecasts
+from app.reports import export_results
+
+
+def run(csv_path: str, output_dir: str = 'results'):
+    returns = load_returns(csv_path)
+    tables = {'Returns': returns}
+    tables.update(describe_returns(returns))
+    tables.update(analyze_pca(returns))
+    tables.update(evaluate_forecasts(returns))
+    output = export_results(tables, output_dir)
+    print(f'Analyzed {len(returns)} aligned return observations.')
+    print('\nPCA explained variance (%):\n', tables['PCA_variance'].round(3))
+    print('\nOut-of-sample model comparison:\n', tables['Model_summary'].round(6))
+    print(f'\nResults written to {output.resolve()}')
+    return tables
+
+
+def main():
+    parser = argparse.ArgumentParser(description='DS675 Global Markets PCA + Forecasting')
+    parser.add_argument('--csv', required=True, help='Path to Kaggle CSV')
+    parser.add_argument('--output', default='results', help='Output folder')
+    args = parser.parse_args()
+    run(args.csv, args.output)
+
+
+if __name__ == '__main__':
+    main()
