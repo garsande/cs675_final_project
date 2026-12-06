@@ -4,7 +4,8 @@ from app.data import load_returns
 from app.statistics import describe_returns
 from app.pca import analyze_pca
 from app.forecasting import evaluate_forecasts
-from app.reports import export_results
+from app.reports import export_results, plot_bollinger
+from app.bollinger import calculate_bands
 
 
 def run(csv_path: str, output_dir: str = 'results'):
@@ -13,7 +14,10 @@ def run(csv_path: str, output_dir: str = 'results'):
     tables.update(describe_returns(returns))
     tables.update(analyze_pca(returns))
     tables.update(evaluate_forecasts(returns))
+    bands = calculate_bands(csv_path)
     output = export_results(tables, output_dir)
+    bands.to_csv(output / "bollinger_values.csv", index=False)
+    plot_bollinger(bands, output)
     print(f'Analyzed {len(returns)} aligned return observations.')
     print('\nPCA explained variance (%):\n', tables['PCA_variance'].round(3))
     print('\nOut-of-sample model comparison:\n', tables['Model_summary'].round(6))

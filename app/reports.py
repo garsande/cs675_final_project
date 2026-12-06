@@ -40,3 +40,42 @@ def export_results(tables: dict[str, pd.DataFrame], output_dir: str | Path):
     ax.figure.savefig(output / 'forecast_rmse.png', dpi=300)
     plt.close(ax.figure)
     return output
+
+
+def plot_bollinger(bands, output_dir, display_days=180):
+    """Show individual native prices and comparable rebased price/band overlays."""
+    output = Path(output_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    cutoff = bands.date.max() - pd.Timedelta(days=display_days)
+    recent = bands.loc[bands.date.ge(cutoff)].dropna(subset=['middle'])
+    groups = list(recent.groupby('symbol', sort=False))
+    if not groups:
+        raise ValueError('No complete bands in display period')
+    fig, axes = plt.subplots(len(groups), 1, figsize=(12, 3*len(groups)), squeeze=False)
+    for ax, (symbol, g) in zip(axes[:, 0], groups):
+        x = g.date.to_numpy()
+        ax.plot(x, g.close, label='Close')
+        ax.plot(x, g.middle, label='10-observation mean', linestyle='--')
+        ax.fill_between(x, g.lower.to_numpy(), g.upper.to_numpy(), alpha=.18, label='±2 standard deviations')
+        ax.set_title(symbol); ax.legend(loc='upper left'); ax.grid(alpha=.2)
+    fig.tight_layout(); fig.savefig(output/'bollinger_bands.png', dpi=200); plt.close(fig)
+    # Use a shared observed starting date, but retain each market's own rolling window.
+    common = set.intersection(*(set(g.date) for _, g in groups))
+    if not common:
+        raise ValueError('No shared starting date for comparison')
+    base_date = min(common)
+    fig, ax = plt.subplots(figsize=(13, 7))
+    for symbol, g in groups:
+        base = g.loc[g.date.eq(base_date), 'close'].iloc[0]
+        g = g.loc[g.date.ge(base_date)]
+        line, = ax.plot(g.date, 100*g.close/base, label=symbol)
+        ax.plot(g.date, 100*g.middle/base, color=line.get_color(), linestyle='--', alpha=.7)
+        ax.fill_between(g.date.to_numpy(), (100*g.lower/base).to_numpy(), (100*g.upper/base).to_numpy(), color=line.get_color(), alpha=.07)
+    ax.set_title('Cross-market prices and 10-observation Bollinger bands (rebased)')
+    ax.set_ylabel('Index (common starting date = 100)'); ax.legend(ncol=3); ax.grid(alpha=.2)
+    fig.tight_layout(); fig.savefig(output/'bollinger_comparison.png', dpi=200); plt.close(fig)
+    fig, ax = plt.subplots(figsize=(12, 5))
+    for symbol, g in groups:
+        ax.plot(g.date, g.bandwidth_pct, label=symbol)
+    ax.set_title('Relative Bollinger band width'); ax.set_ylabel('Band width / rolling mean (%)'); ax.legend(ncol=3); ax.grid(alpha=.2)
+    fig.tight_layout(); fig.savefig(output/'bollinger_bandwidth.png', dpi=200); plt.close(fig)
