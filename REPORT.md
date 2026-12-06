@@ -524,3 +524,37 @@ The extension retains the original six models and adds XGBoost Bollinger and fou
 The four feature sets permit paired comparisons of adding PCA with or without Bollinger features and adding Bollinger features with or without PCA. Compare algorithms on identical feature sets. The existing `--xgboost` flag now runs all 11 models; `XGB_summary`, `XGB_fold_metrics`, and `XGB_predictions` retain their names for compatibility and include Random Forest. `RF_importance` contains impurity-based importance, distinct from XGBoost gain; neither is causal and their magnitudes should not be compared directly. New charts are `rf_importance.png` and `rf_predictions.png`; existing metric charts now include all models.
 
 **Results pending:** the five additional models require a run on the original CSV. Do not infer their performance from synthetic tests. Compare fold-level errors and consider a majority-direction benchmark and statistical testing before drawing stronger conclusions.
+
+## Technical indicator extension: RSI, MACD and momentum
+
+The next experiment adds four model configurations: XGBoost indicators, XGBoost all features, Random Forest indicators and Random Forest all features. The indicators-only configurations also retain historical return features; all-features configurations additionally retain PCA and Bollinger features.
+
+### RSI (14 observations)
+
+$$
+RSI_t=100\frac{G_t}{G_t+L_t}
+$$
+
+Here G and L are simple 14-observation averages of positive price changes and absolute negative price changes. This is the simple rolling RSI variant, not Wilder smoothing. A flat window is assigned 50.
+
+### MACD (12, 26, 9)
+
+$$
+MACD_t=EMA_{12,t}-EMA_{26,t}
+$$
+
+$$
+S_t=EMA_9(MACD)_t
+$$
+
+The histogram is MACD minus its signal. All three values are divided by the current close and multiplied by 100 for scale comparability.
+
+### Momentum
+
+$$
+M_{k,t}=100\left(\frac{P_t}{P_{t-k}}-1\right)
+$$
+
+The windows are 5, 10 and 20 observed closes. Indicators are calculated on the S&P 500 price history, then joined to target dates using strictly earlier observations. No future observations are used. All 15 models are evaluated on the same eligible rows, with three expanding chronological folds. The MACD warm-up removes additional initial rows, so the earlier 11-model results must be recomputed rather than directly compared across experiments.
+
+Run `python -m app.main --csv data/global_financial_markets_2000_Now.csv --xgboost`. The workbook includes `Technical_indicators` and the expanded `XGB_summary`; the new `technical_indicators.png` shows RSI, normalized MACD and momentum. Empirical results are pending the dataset run. No claim of improved accuracy is made.

@@ -104,3 +104,18 @@ def plot_xgboost(tables, output):
         p = tables['XGB_predictions'].query("model == 'Random Forest PCA Bollinger'").sort_values('date')
         ax = p.set_index('date')[['actual','predicted']].plot(figsize=(12,5))
         ax.set_ylabel('Return'); ax.figure.tight_layout(); ax.figure.savefig(output/'rf_predictions.png',dpi=200); plt.close(ax.figure)
+
+    if 'Technical_indicators' in tables:
+        t = tables['Technical_indicators'].dropna().tail(180)
+        fig, axes = plt.subplots(3, 1, figsize=(12, 9), sharex=True)
+        axes[0].plot(t.index, t.rsi_14, label='RSI (14)')
+        for level in (30, 70):
+            axes[0].axhline(level, linestyle='--', alpha=.5)
+        axes[0].set_ylim(0, 100)
+        t[['macd_pct','macd_signal_pct','macd_hist_pct']].plot(ax=axes[1])
+        t[['momentum_5_pct','momentum_10_pct','momentum_20_pct']].plot(ax=axes[2])
+        for ax in axes:
+            ax.legend(); ax.grid(alpha=.2)
+        axes[1].set_ylabel('% of close'); axes[2].set_ylabel('Return (%)')
+        fig.suptitle('S&P 500 technical indicators — last 180 observations')
+        fig.tight_layout(); fig.savefig(output/'technical_indicators.png', dpi=200); plt.close(fig)

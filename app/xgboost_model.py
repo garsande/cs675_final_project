@@ -8,6 +8,7 @@ from sklearn.ensemble import RandomForestRegressor
 from xgboost import XGBRegressor
 from app.forecasting import prepare_forecast_data, score_predictions
 from app.settings import TARGET, Settings
+from app.indicators import technical_indicators
 
 
 def evaluate_xgboost(returns, bands, settings=Settings()):
@@ -15,11 +16,14 @@ def evaluate_xgboost(returns, bands, settings=Settings()):
     b = bands.loc[bands.symbol.eq(TARGET)].set_index('date').sort_index()
     # Strictly earlier observed close; never use target-date prices.
     # Align using a strict as-of join, including dates absent from the return panel.
+    indicators = technical_indicators(b.close)
+    b = b.join(indicators)
     technical = pd.merge_asof(pd.DataFrame({'date': data.index}),
-        b[['bandwidth_pct', 'price_vs_mean_pct']].reset_index(), on='date',
+        b[['bandwidth_pct', 'price_vs_mean_pct', *indicators.columns]].reset_index(), on='date',
         direction='backward', allow_exact_matches=False).set_index('date')
     data = data.join(technical).replace([np.inf, -np.inf], np.nan).dropna()
-    tech = list(technical.columns)
+    tech = ['bandwidth_pct', 'price_vs_mean_pct']
+    extra = list(indicators.columns)
     metrics, predictions, importance = [], [], []
     for fold, (start, end) in enumerate(settings.fold_boundaries, 1):
         train = data.iloc[:int(len(data)*start)]
@@ -36,11 +40,15 @@ def evaluate_xgboost(returns, bands, settings=Settings()):
             return base, cross, pd.concat([cross, frame[tech]], axis=1), pd.concat([base, frame[tech]], axis=1)
         a, c, d, b_only = features(train)
         at, ct, dt, bt = features(test)
+        e = pd.concat([a, train[extra]], axis=1)
+        et = pd.concat([at, test[extra]], axis=1)
+        f = pd.concat([d, train[extra]], axis=1)
+        ft = pd.concat([dt, test[extra]], axis=1)
         methods = {'Zero return': np.zeros(len(test))}
         for name, x, xt in [('Single-asset Ridge',a,at), ('PCA + Ridge',c,ct)]:
             s = StandardScaler().fit(x)
             methods[name] = Ridge(alpha=settings.ridge_alpha).fit(s.transform(x),train.target).predict(s.transform(xt))
-        for name, x, xt in [('XGBoost returns',a,at), ('XGBoost PCA',c,ct), ('XGBoost PCA Bollinger',d,dt), ('XGBoost Bollinger',b_only,bt)]:
+        for name, x, xt in [('XGBoost returns',a,at), ('XGBoost PCA',c,ct), ('XGBoost PCA Bollinger',d,dt), ('XGBoost Bollinger',b_only,bt), ('XGBoost indicators',e,et), ('XGBoost all features',f,ft)]:
             model = XGBRegressor(objective='reg:squarederror', n_estimators=200, max_depth=3,
                 learning_rate=.03, subsample=.8, colsample_bytree=.8, reg_alpha=.1,
                 reg_lambda=1., random_state=2938, n_jobs=1, importance_type='gain', tree_method='hist')
@@ -48,7 +56,7 @@ def evaluate_xgboost(returns, bands, settings=Settings()):
             methods[name] = model.predict(xt)
             importance.extend(dict(fold=fold, model=name, feature=f, gain=float(v)) for f,v in zip(x.columns,model.feature_importances_))
         for name, x, xt in [('Random Forest returns',a,at), ('Random Forest PCA',c,ct),
-                            ('Random Forest Bollinger',b_only,bt), ('Random Forest PCA Bollinger',d,dt)]:
+                            ('Random Forest Bollinger',b_only,bt), ('Random Forest PCA Bollinger',d,dt), ('Random Forest indicators',e,et), ('Random Forest all features',f,ft)]:
             model = RandomForestRegressor(n_estimators=200, max_depth=5,
                 min_samples_leaf=10, max_features=0.8, random_state=2938, n_jobs=1)
             model.fit(x, train.target)
@@ -61,6 +69,6 @@ def evaluate_xgboost(returns, bands, settings=Settings()):
             metrics.append(dict(fold=fold,model=name,test_start=test.index.min(),test_end=test.index.max(),**score))
             predictions.append(pd.DataFrame(dict(date=test.index,fold=fold,model=name,actual=test.target.to_numpy(),predicted=pred)))
     m = pd.DataFrame(metrics)
-    return {'XGB_fold_metrics':m, 'XGB_summary':m.groupby('model',sort=False)[['RMSE','MAE','direction_accuracy_pct']].mean(),
+    return {'Technical_indicators':indicators, 'XGB_fold_metrics':m, 'XGB_summary':m.groupby('model',sort=False)[['RMSE','MAE','direction_accuracy_pct']].mean(),
             'XGB_predictions':pd.concat(predictions,ignore_index=True), 'XGB_importance':pd.DataFrame(importance).loc[lambda f: f.model.str.startswith('XGBoost')],
             'RF_importance':pd.DataFrame(importance).loc[lambda f: f.model.str.startswith('Random Forest')].rename(columns={'gain':'impurity_importance'})}
