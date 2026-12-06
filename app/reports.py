@@ -46,9 +46,7 @@ def plot_bollinger(bands, output_dir, display_days=180):
     """Show individual native prices and comparable rebased price/band overlays."""
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
-    cutoff = pd.Timestamp(bands.date.max()) - pd.Timedelta(
-    	days=int(display_days)
-    )
+    cutoff = pd.Timestamp(bands.date.max()) - pd.Timedelta(days=int(display_days))
     recent = bands.loc[bands.date.ge(cutoff)].dropna(subset=['middle'])
     groups = list(recent.groupby('symbol', sort=False))
     if not groups:
@@ -86,7 +84,7 @@ def plot_bollinger(bands, output_dir, display_days=180):
 def plot_xgboost(tables, output):
     output = Path(output)
     for metric in ['RMSE', 'MAE', 'direction_accuracy_pct']:
-        ax = tables['XGB_summary'][metric].dropna().plot.bar(figsize=(11,5))
+        ax = tables['XGB_summary'][metric].dropna().plot.bar(figsize=(13,7), rot=35)
         ax.set_ylabel(metric); ax.set_title('Matched chronological folds: '+metric)
         ax.figure.tight_layout(); ax.figure.savefig(output/f'xgb_{metric}.png',dpi=200); plt.close(ax.figure)
     imp = tables['XGB_importance'].query("model == 'XGBoost PCA Bollinger'")
@@ -96,3 +94,13 @@ def plot_xgboost(tables, output):
     p = tables['XGB_predictions'].query("model == 'XGBoost PCA Bollinger'").sort_values('date')
     ax = p.set_index('date')[['actual','predicted']].plot(figsize=(12,5))
     ax.set_ylabel('Return'); ax.figure.tight_layout(); ax.figure.savefig(output/'xgb_predictions.png',dpi=200); plt.close(ax.figure)
+
+    if 'RF_importance' in tables:
+        imp = tables['RF_importance'].query("model == 'Random Forest PCA Bollinger'")
+        ax = imp.groupby('feature').impurity_importance.mean().sort_values().plot.barh(figsize=(9,6))
+        ax.set_xlabel('Mean normalized impurity importance')
+        ax.set_title('Random Forest PCA + Bollinger')
+        ax.figure.tight_layout(); ax.figure.savefig(output/'rf_importance.png',dpi=200); plt.close(ax.figure)
+        p = tables['XGB_predictions'].query("model == 'Random Forest PCA Bollinger'").sort_values('date')
+        ax = p.set_index('date')[['actual','predicted']].plot(figsize=(12,5))
+        ax.set_ylabel('Return'); ax.figure.tight_layout(); ax.figure.savefig(output/'rf_predictions.png',dpi=200); plt.close(ax.figure)

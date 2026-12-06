@@ -450,7 +450,7 @@ flowchart TD
 
 ### 13.2 Interpretation and outputs
 
-Wider bands indicate greater recent price dispersion; narrower bands indicate less dispersion. A crossing is not proof of a future reversal. Relative bandwidth is `100 * (upper - lower) / middle`. For a combined chart, prices and bands are divided by each instrument's close on a shared starting date and multiplied by 100, avoiding misleading comparisons of different price units. The chart displays the final 180 calendar days of the supplied dataset, not live prices. Bands are calculated before restricting the display period. These indicators include the current close and are not used as forecasting inputs; a future forecasting extension must lag them appropriately and validate out of sample.
+Wider bands indicate greater recent price dispersion; narrower bands indicate less dispersion. A crossing is not proof of a future reversal. Relative bandwidth is `100 * (upper - lower) / middle`. For a combined chart, prices and bands are divided by each instrument's close on a shared starting date and multiplied by 100, avoiding misleading comparisons of different price units. The chart displays the final 180 calendar days of the supplied dataset, not live prices. Bands are calculated before restricting the display period. These indicators include the current close for visualization; forecasting uses strictly earlier observations, as described below.
 
 Generated outputs: `results/bollinger_bands.png` (individual panels), `results/bollinger_comparison.png` (combined normalized chart), `results/bollinger_bandwidth.png` (relative volatility comparison), and `results/bollinger_values.csv` (daily prices and indicators). No empirical band findings are asserted until the original CSV is run.
 
@@ -477,19 +477,50 @@ python -m pip install -r requirements.txt
 python -m app.main --csv data/global_financial_markets_2000_Now.csv --xgboost
 ```
 
-The workbook includes XGB_fold_metrics, XGB_summary, XGB_predictions and XGB_importance. Gain importance is a model-specific measure, not a causal effect; PCA axes can differ across folds. The comparison uses RMSE, MAE and directional accuracy. No empirical XGBoost results are available yet; synthetic-data tests verify implementation only. Random Forest, RSI, MACD, SHAP and hyperparameter tuning remain future work.
+The workbook includes XGB_fold_metrics, XGB_summary, XGB_predictions and XGB_importance. Gain importance is a model-specific measure, not a causal effect; PCA axes can differ across folds. The comparison uses RMSE, MAE and directional accuracy. The initial six-model empirical results are recorded below. RSI, MACD, SHAP and hyperparameter tuning remain future work.
 
-### XGBoost Experimental Results and Interpretation
+### Initial six-model empirical results
 
-The empirical analysis demonstrates that XGBoost using historical returns achieved the lowest RMSE of 0.009455 and the highest directional accuracy of 52.86% among the six evaluated forecasting models.
+Results supplied by the project author from the actual dataset run (mean fold metrics):
 
-Compared with single-asset Ridge regression, XGBoost reduced RMSE by approximately 2.57%. It also outperformed the zero-return benchmark by approximately 0.98% in terms of RMSE, although the zero-return benchmark retained the lowest MAE.
+| Model | RMSE | MAE | Directional accuracy (%) |
+|---|---:|---:|---:|
+| Zero return | 0.009553 | 0.006797155 | N/A |
+| Single-asset Ridge | 0.009704 | 0.006907912 | 52.0833 |
+| PCA + Ridge | 0.009712 | 0.006911414 | 51.6927 |
+| XGBoost returns | 0.009455 | 0.006804558 | 52.8646 |
+| XGBoost PCA | 0.009666 | 0.006894283 | 51.3021 |
+| XGBoost PCA Bollinger | 0.009492 | 0.006834034 | 52.0833 |
 
-Interestingly, incorporating cross-market PCA components increased prediction error, suggesting that dimensionality reduction does not necessarily preserve information relevant to financial return forecasting. PCA maximizes explained variance rather than predictive relevance.
+Returns-only XGBoost reduced RMSE by approximately 2.57% versus returns-only Ridge and 1.03% versus zero return, but zero return retained the lowest MAE. Adding PCA worsened all three XGBoost metrics; adding Bollinger features to the PCA model reduced RMSE by 1.80%. These small differences do not establish statistical significance or trading profitability.
 
-Adding Bollinger Band indicators to the PCA-based XGBoost model reduced RMSE by approximately 1.80% and improved directional accuracy from 51.30% to 52.08%. This indicates that rolling price and volatility indicators may provide incremental predictive information.
+## Random Forest and feature ablation extension
 
-Nevertheless, the returns-only XGBoost model remained the best-performing model according to RMSE and directional accuracy. These findings highlight the importance of feature selection, model simplicity, and chronological validation when developing financial forecasting models.
+Random Forest averages predictions from randomized trees trained on bootstrap samples. Unlike sequential boosting, the trees are fitted independently.
 
-The observed improvements are modest, and further experiments involving hyperparameter optimization, feature importance analysis, and statistical significance testing are necessary before drawing stronger conclusions about forecasting effectiveness.
+**Equation 18. Random Forest prediction**
 
+$$
+\boxed{\hat{y}(x)=\frac{1}{B}\sum_{b=1}^{B}T_b(x)}
+$$
+
+Here B is the number of trees and each T is an individual regression tree. For example, three illustrative tree predictions of 0.002, -0.001 and 0.005 average to 0.002.
+
+```mermaid
+flowchart TD
+ A[Training observations] --> B[Bootstrap sample 1]
+ A --> C[Bootstrap sample 2]
+ A --> D[Bootstrap sample B]
+ B --> E[Tree 1]
+ C --> F[Tree 2]
+ D --> G[Tree B]
+ E --> H[Average prediction]
+ F --> H
+ G --> H
+```
+
+The extension retains the original six models and adds XGBoost Bollinger and four Random Forest variants: returns, PCA, Bollinger, and PCA Bollinger. All use the same eligible observations and folds. Random Forest settings are fixed: 200 trees, maximum depth 5, minimum leaf size 10, feature fraction 0.8, bootstrap enabled, seed 2938. These settings are not optimized. PCA and scaling remain training-only; technical features use strictly earlier prices.
+
+The four feature sets permit paired comparisons of adding PCA with or without Bollinger features and adding Bollinger features with or without PCA. Compare algorithms on identical feature sets. The existing `--xgboost` flag now runs all 11 models; `XGB_summary`, `XGB_fold_metrics`, and `XGB_predictions` retain their names for compatibility and include Random Forest. `RF_importance` contains impurity-based importance, distinct from XGBoost gain; neither is causal and their magnitudes should not be compared directly. New charts are `rf_importance.png` and `rf_predictions.png`; existing metric charts now include all models.
+
+**Results pending:** the five additional models require a run on the original CSV. Do not infer their performance from synthetic tests. Compare fold-level errors and consider a majority-direction benchmark and statistical testing before drawing stronger conclusions.

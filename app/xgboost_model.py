@@ -1,9 +1,10 @@
-"""Matched-fold comparison of Ridge and XGBoost with causal features."""
+"""Matched-fold comparison of Ridge, Random Forest and XGBoost with causal features."""
 import numpy as np
 import pandas as pd
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import Ridge
+from sklearn.ensemble import RandomForestRegressor
 from xgboost import XGBRegressor
 from app.forecasting import prepare_forecast_data, score_predictions
 from app.settings import TARGET, Settings
@@ -32,20 +33,28 @@ def evaluate_xgboost(returns, bands, settings=Settings()):
                               columns=[f'PC{i+1}' for i in range(settings.forecast_components)])
             base = frame[own]
             cross = pd.concat([base, pc], axis=1)
-            return base, cross, pd.concat([cross, frame[tech]], axis=1)
-        a, c, d = features(train)
-        at, ct, dt = features(test)
+            return base, cross, pd.concat([cross, frame[tech]], axis=1), pd.concat([base, frame[tech]], axis=1)
+        a, c, d, b_only = features(train)
+        at, ct, dt, bt = features(test)
         methods = {'Zero return': np.zeros(len(test))}
         for name, x, xt in [('Single-asset Ridge',a,at), ('PCA + Ridge',c,ct)]:
             s = StandardScaler().fit(x)
             methods[name] = Ridge(alpha=settings.ridge_alpha).fit(s.transform(x),train.target).predict(s.transform(xt))
-        for name, x, xt in [('XGBoost returns',a,at), ('XGBoost PCA',c,ct), ('XGBoost PCA Bollinger',d,dt)]:
+        for name, x, xt in [('XGBoost returns',a,at), ('XGBoost PCA',c,ct), ('XGBoost PCA Bollinger',d,dt), ('XGBoost Bollinger',b_only,bt)]:
             model = XGBRegressor(objective='reg:squarederror', n_estimators=200, max_depth=3,
                 learning_rate=.03, subsample=.8, colsample_bytree=.8, reg_alpha=.1,
                 reg_lambda=1., random_state=2938, n_jobs=1, importance_type='gain', tree_method='hist')
             model.fit(x, train.target)
             methods[name] = model.predict(xt)
             importance.extend(dict(fold=fold, model=name, feature=f, gain=float(v)) for f,v in zip(x.columns,model.feature_importances_))
+        for name, x, xt in [('Random Forest returns',a,at), ('Random Forest PCA',c,ct),
+                            ('Random Forest Bollinger',b_only,bt), ('Random Forest PCA Bollinger',d,dt)]:
+            model = RandomForestRegressor(n_estimators=200, max_depth=5,
+                min_samples_leaf=10, max_features=0.8, random_state=2938, n_jobs=1)
+            model.fit(x, train.target)
+            methods[name] = model.predict(xt)
+            importance.extend(dict(fold=fold, model=name, feature=f, gain=float(v))
+                              for f,v in zip(x.columns,model.feature_importances_))
         for name, pred in methods.items():
             score = score_predictions(test.target,pred)
             if name=='Zero return': score['direction_accuracy_pct']=np.nan
@@ -53,4 +62,5 @@ def evaluate_xgboost(returns, bands, settings=Settings()):
             predictions.append(pd.DataFrame(dict(date=test.index,fold=fold,model=name,actual=test.target.to_numpy(),predicted=pred)))
     m = pd.DataFrame(metrics)
     return {'XGB_fold_metrics':m, 'XGB_summary':m.groupby('model',sort=False)[['RMSE','MAE','direction_accuracy_pct']].mean(),
-            'XGB_predictions':pd.concat(predictions,ignore_index=True), 'XGB_importance':pd.DataFrame(importance)}
+            'XGB_predictions':pd.concat(predictions,ignore_index=True), 'XGB_importance':pd.DataFrame(importance).loc[lambda f: f.model.str.startswith('XGBoost')],
+            'RF_importance':pd.DataFrame(importance).loc[lambda f: f.model.str.startswith('Random Forest')].rename(columns={'gain':'impurity_importance'})}
