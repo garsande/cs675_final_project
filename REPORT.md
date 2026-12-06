@@ -123,13 +123,13 @@ Covariance measures whether two returns tend to move together. Correlation stand
 **Equation 4.**
 
 $$
-\boxed{\operatorname{Cov}(X,Y)=\frac{\sum_{i=1}^{n}(x_i-\bar{x})(y_i-\bar{y})}{n-1}}
+\boxed{\mathrm{Cov}(X,Y)=\frac{\sum_{i=1}^{n}(x_i-\bar{x})(y_i-\bar{y})}{n-1}}
 $$
 
 **Equation 5.**
 
 $$
-\boxed{\rho_{X,Y}=\frac{\operatorname{Cov}(X,Y)}{s_X\,s_Y}}
+\boxed{\rho_{X,Y}=\frac{\mathrm{Cov}(X,Y)}{s_X\,s_Y}}
 $$
 
 | Symbol | Meaning |
@@ -301,7 +301,7 @@ $$
 **Equation 11.**
 
 $$
-\boxed{DA=\frac{100}{n}\sum_{i=1}^{n}\mathbf{1}[\operatorname{sign}(y_i)=\operatorname{sign}(\hat{y}_i)]}
+\boxed{DA=\frac{100}{n}\sum_{i=1}^{n}\mathbf{1}[\mathrm{sign}(y_i)=\mathrm{sign}(\hat{y}_i)]}
 $$
 
 Here, $y_i$ is the actual return, $\hat{y}_i$ is the predicted return, $n$ is the number of predictions and the indicator equals 1 when the signs match.
