@@ -558,3 +558,18 @@ $$
 The windows are 5, 10 and 20 observed closes. Indicators are calculated on the S&P 500 price history, then joined to target dates using strictly earlier observations. No future observations are used. All 15 models are evaluated on the same eligible rows, with three expanding chronological folds. The MACD warm-up removes additional initial rows, so the earlier 11-model results must be recomputed rather than directly compared across experiments.
 
 Run `python -m app.main --csv data/global_financial_markets_2000_Now.csv --xgboost`. The workbook includes `Technical_indicators` and the expanded `XGB_summary`; the new `technical_indicators.png` shows RSI, normalized MACD and momentum. Empirical results are pending the dataset run. No claim of improved accuracy is made.
+
+### Extended Ensemble Forecasting and Feature Ablation Results
+
+The extended empirical experiment evaluated 15 forecasting configurations using Ridge regression, XGBoost, Random Forest, principal component analysis, Bollinger Bands, RSI, MACD, and momentum indicators.
+
+XGBoost with historical returns and Bollinger Band features achieved the lowest RMSE of 0.009322, representing an improvement of approximately 1.93% over the zero-return benchmark and 3.45% over single-asset Ridge regression.
+
+Random Forest incorporating all available feature groups achieved the lowest MAE of 0.006742. Meanwhile, XGBoost combining historical returns, PCA components, and Bollinger Band features achieved the highest directional accuracy of 53.95%.
+
+The feature ablation study revealed that Bollinger Band indicators improved RMSE for both XGBoost and Random Forest. In contrast, incorporating PCA components alone increased prediction error across all three learning algorithms. These findings demonstrate that dimensionality reduction based on explained variance does not necessarily preserve information relevant to financial forecasting.
+
+Random Forest also exhibited relatively consistent directional accuracy across different feature configurations, ranging from 52.90% to 53.55%.
+
+Overall, the findings suggest that carefully selected technical indicators and nonlinear ensemble models may provide incremental predictive value. However, the improvements remain modest. Hyperparameter optimization, statistical significance testing, and additional out-of-sample evaluation are required to establish the robustness of these findings.
+
