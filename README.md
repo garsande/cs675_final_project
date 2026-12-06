@@ -1,60 +1,164 @@
-# Global Financial Markets — DS675 Milestone empirical analysis
+# Global Financial Markets — Machine Learning and Forecasting
 
-A modular Python analytics repository **inspired by the organization** of [CommunityConnect](https://github.com/KKS071/communityconnect): code in `app/`, runnable code in `scripts/`, requirements/design in `docs/`, and `pytest` tests in `tests/`. This is a financial-data CLI, not an HOA API, so no web server or PostgreSQL is needed.
+**Course:** DS675 – Machine Learning  
+**Author:** Sandeep Garg
 
-## Research question
-Do previous-observation cross-market returns compressed by PCA improve next-observation S&P 500 return forecasts relative to S&P 500 history alone?
+## Project Overview
 
-## Layout
+This project investigates whether cross-market information, dimensionality reduction, technical indicators and nonlinear machine learning models improve S&P 500 return forecasting.
+
+The implementation combines exploratory data analysis, Principal Component Analysis (PCA), Ridge Regression, XGBoost, Random Forest, hyperparameter optimization, SHAP explainability and statistical forecast evaluation.
+
+## Research Objectives
+
+- Analyze financial market volatility, covariance and correlation.
+- Identify common market patterns using PCA.
+- Compare linear and nonlinear forecasting models.
+- Evaluate Bollinger Bands, RSI, MACD and momentum as predictive features.
+- Optimize ensemble model hyperparameters.
+- Explain model predictions using TreeSHAP.
+- Determine whether forecasting improvements are statistically significant.
+
+## Dataset
+
+[Global Financial Markets Dataset — Kaggle](https://www.kaggle.com/datasets/belbino/global-financial-markets-dataset-2010-present)
+
+The historical dataset snapshot contains approximately 191,607 records across 34 financial instruments. Twelve selected instruments are used for cross-market analysis.
+
+Download the CSV and place it at:
+
+`data/global_financial_markets_2000_Now.csv`
+
+## Repository Structure
+
 ```text
-financial_markets_project/
+cs675_final_project/
 ├── app/
-│   ├── __init__.py
-│   ├── settings.py       # shared methodology settings
-│   ├── data.py           # CSV validation and aligned returns
-│   ├── statistics.py     # variance / covariance / correlation
-│   ├── pca.py            # PC1–PC12 with eigenvalues & loadings
-│   ├── forecasting.py    # baseline, Ridge, PCA+Ridge, time folds
-│   ├── reports.py        # Excel & figures
-│   └── main.py           # orchestration / command line
-├── data/                 # place downloaded Kaggle CSV here
-├── docs/design.md        # methodology & assumptions
-├── scripts/demo.py       # example runner
-├── tests/                # pytest unit/integration tests
+│   ├── data.py
+│   ├── settings.py
+│   ├── statistics.py
+│   ├── pca.py
+│   ├── forecasting.py
+│   ├── bollinger.py
+│   ├── indicators.py
+│   ├── xgboost_model.py
+│   ├── tuning.py
+│   ├── explainability.py
+│   ├── statistical_tests.py
+│   ├── reports.py
+│   └── main.py
+├── data/
+├── docs/
+├── scripts/
+├── tests/
 ├── requirements.txt
 ├── pytest.ini
-└── README.md
+├── README.md
+└── REPORT.md
 ```
 
-## Install (Python 3.11+)
+## Installation
+
+Python 3.12 is recommended for reproducing the experiment.
+
 ```bash
 python3 -m venv .venv
-# Windows: .venv\Scripts\activate
-# Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
-## Get data
-Download CSV from [Global Financial Markets Dataset](https://www.kaggle.com/datasets/belbino/global-financial-markets-dataset-2010-present) and save as `data/global_financial_markets_2000_Now.csv`. The sample data itself is not included.
+## Execution
 
-## Run
+### Exploratory Analysis and Ridge Regression
+
 ```bash
-python3 -m app.main --csv data/global_financial_markets_2000_Now.csv --output results
-# or
-python3 scripts/demo.py
+python -m app.main \
+    --csv data/global_financial_markets_2000_Now.csv \
+    --output results
 ```
 
-## Test
+### Ensemble Forecasting
+
 ```bash
-python3 -m pytest
+python -m app.main \
+    --csv data/global_financial_markets_2000_Now.csv \
+    --xgboost \
+    --output results_ensemble
 ```
 
-## Generated outputs
-`results/financial_market_analysis.xlsx` includes returns, statistics, covariance, correlation, PC1–PC12 eigenvalue/variance/eigenvectors/loadings/scores, cross-market PCA weights per training fold, holdout predictions, model metrics, and summary. Charts: `correlation.png`, `pca_variance.png`, `forecast_rmse.png`.
+### Complete Research Pipeline
 
-## Important interpretation
-- 12 original instruments -> 12 descriptive PCs; selecting 3 preserves about 56.21% of variance **in the reported historical snapshot**, not necessarily every dataset version.
-- For forecasting, PCA is fitted only on the 11 **non-target** instruments inside each training window, using lagged values.
-- Zero-return can win; no specific model is guaranteed to outperform.
-- Missing trading dates, timestamps and the 50% screen are limitations rather than guarantees of data quality.
-- Reported empirical metrics require the report's original snapshot; fresh Kaggle releases or changes in scaling may yield different results.
+```bash
+python -m app.main \
+    --csv data/global_financial_markets_2000_Now.csv \
+    --shap \
+    --n-iter 12 \
+    --shap-limit 100 \
+    --statistical \
+    --output results_final
+```
+
+### Independent Statistical Evaluation
+
+Use the workbook generated by the complete experiment:
+
+```bash
+python -m app.statistical_tests \
+    --workbook results_final/financial_market_analysis.xlsx \
+    --output results_statistics
+```
+
+### Automated Testing
+
+```bash
+python -m pytest -q
+```
+
+## Experimental Methodology
+
+The project uses three expanding chronological evaluation folds. Hyperparameter selection is performed through nested time-series validation. Forecasting PCA and standardization are fitted exclusively on training observations.
+
+The final experiment compares 27 model configurations across 760 matched held-out observations.
+
+TreeSHAP explains six selected tuned models, producing 1,800 individual prediction explanations and 18,300 feature-level contributions.
+
+Statistical evaluation includes Diebold–Mariano-style tests, Newey–West variance estimation, Holm correction, paired block bootstrap confidence intervals, always-up directional benchmarking and rolling RMSE.
+
+## Key Results
+
+| Metric | Best model | Result |
+|---|---|---:|
+| Mean fold RMSE | XGBoost Bollinger Tuned | 0.009270 |
+| Mean fold MAE | XGBoost Returns Tuned | 0.006664 |
+| Mean fold directional accuracy | Random Forest PCA Tuned | 55.2654% |
+| Zero-return mean fold RMSE | Benchmark | 0.009505 |
+| Always-up pooled directional accuracy | Benchmark | 55.00% |
+| Statistically significant models | Holm-adjusted tests | 0 of 26 |
+
+## Original Research Contribution
+
+The original contribution is a comparative financial forecasting framework that integrates cross-market PCA, technical feature ablation, nonlinear ensemble learning, nested hyperparameter optimization, explainable AI and statistical validation.
+
+The framework evaluates whether additional model complexity provides meaningful predictive improvement over simple financial forecasting benchmarks.
+
+## Research Conclusions
+
+The best-performing model reduced mean fold RMSE by approximately 2.48% relative to the zero-return benchmark.
+
+However, statistical tests and bootstrap confidence intervals did not establish significant forecasting superiority. Directional accuracy only marginally exceeded the always-up benchmark.
+
+These results demonstrate that lower observed prediction error does not necessarily establish reliable forecasting skill.
+
+## Limitations
+
+- Financial market behavior changes over time.
+- Common-date alignment may introduce selection effects.
+- International market closing times differ.
+- Historical evaluation periods informed iterative model development.
+- Bootstrap intervals do not incorporate all model-fitting uncertainty.
+- Transaction costs and trading profitability are not evaluated.
+- Updated dataset snapshots and dependency versions may produce different results.
+
+## Detailed Research Report
+
+See [REPORT.md](REPORT.md) for mathematical formulations, methodology, empirical results and statistical conclusions.
