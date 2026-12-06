@@ -119,3 +119,9 @@ def plot_xgboost(tables, output):
         axes[1].set_ylabel('% of close'); axes[2].set_ylabel('Return (%)')
         fig.suptitle('S&P 500 technical indicators — last 180 observations')
         fig.tight_layout(); fig.savefig(output/'technical_indicators.png', dpi=200); plt.close(fig)
+
+    if 'Tuning_comparison' in tables:
+        t = tables['Tuning_comparison'].set_index('model')
+        ax = t[['untuned_RMSE','tuned_RMSE']].plot.barh(figsize=(12,8))
+        ax.set_xlabel('RMSE'); ax.set_title('Nested tuning: matched outer test folds')
+        ax.figure.tight_layout(); ax.figure.savefig(output/'tuning_comparison.png',dpi=200); plt.close(ax.figure)
