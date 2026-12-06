@@ -46,7 +46,9 @@ def plot_bollinger(bands, output_dir, display_days=180):
     """Show individual native prices and comparable rebased price/band overlays."""
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
-    cutoff = bands.date.max() - pd.Timedelta(days=display_days)
+    cutoff = pd.Timestamp(bands.date.max()) - pd.Timedelta(
+    	days=int(display_days)
+    )
     recent = bands.loc[bands.date.ge(cutoff)].dropna(subset=['middle'])
     groups = list(recent.groupby('symbol', sort=False))
     if not groups:

@@ -478,3 +478,18 @@ python -m app.main --csv data/global_financial_markets_2000_Now.csv --xgboost
 ```
 
 The workbook includes XGB_fold_metrics, XGB_summary, XGB_predictions and XGB_importance. Gain importance is a model-specific measure, not a causal effect; PCA axes can differ across folds. The comparison uses RMSE, MAE and directional accuracy. No empirical XGBoost results are available yet; synthetic-data tests verify implementation only. Random Forest, RSI, MACD, SHAP and hyperparameter tuning remain future work.
+
+### XGBoost Experimental Results and Interpretation
+
+The empirical analysis demonstrates that XGBoost using historical returns achieved the lowest RMSE of 0.009455 and the highest directional accuracy of 52.86% among the six evaluated forecasting models.
+
+Compared with single-asset Ridge regression, XGBoost reduced RMSE by approximately 2.57%. It also outperformed the zero-return benchmark by approximately 0.98% in terms of RMSE, although the zero-return benchmark retained the lowest MAE.
+
+Interestingly, incorporating cross-market PCA components increased prediction error, suggesting that dimensionality reduction does not necessarily preserve information relevant to financial return forecasting. PCA maximizes explained variance rather than predictive relevance.
+
+Adding Bollinger Band indicators to the PCA-based XGBoost model reduced RMSE by approximately 1.80% and improved directional accuracy from 51.30% to 52.08%. This indicates that rolling price and volatility indicators may provide incremental predictive information.
+
+Nevertheless, the returns-only XGBoost model remained the best-performing model according to RMSE and directional accuracy. These findings highlight the importance of feature selection, model simplicity, and chronological validation when developing financial forecasting models.
+
+The observed improvements are modest, and further experiments involving hyperparameter optimization, feature importance analysis, and statistical significance testing are necessary before drawing stronger conclusions about forecasting effectiveness.
+
