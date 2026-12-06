@@ -453,3 +453,28 @@ flowchart TD
 Wider bands indicate greater recent price dispersion; narrower bands indicate less dispersion. A crossing is not proof of a future reversal. Relative bandwidth is `100 * (upper - lower) / middle`. For a combined chart, prices and bands are divided by each instrument's close on a shared starting date and multiplied by 100, avoiding misleading comparisons of different price units. The chart displays the final 180 calendar days of the supplied dataset, not live prices. Bands are calculated before restricting the display period. These indicators include the current close and are not used as forecasting inputs; a future forecasting extension must lag them appropriately and validate out of sample.
 
 Generated outputs: `results/bollinger_bands.png` (individual panels), `results/bollinger_comparison.png` (combined normalized chart), `results/bollinger_bandwidth.png` (relative volatility comparison), and `results/bollinger_values.csv` (daily prices and indicators). No empirical band findings are asserted until the original CSV is run.
+
+## XGBoost extension: nonlinear return forecasting
+
+XGBoost builds a sequence of regularized decision trees to reduce prediction error. Unlike Ridge regression, it can represent nonlinear feature interactions.
+
+**Equation 17. Additive tree prediction**
+
+$$
+\boxed{\hat{y}_i=\sum_{k=1}^{K} f_k(x_i)}
+$$
+
+Here, K is the number of trees, and each f represents a tree contribution (with any initial prediction absorbed into the additive representation).
+
+The experiment compares zero return, single-asset Ridge, PCA + Ridge, XGBoost returns, XGBoost PCA, and XGBoost PCA Bollinger. The last model adds relative bandwidth and price distance from the 10-observation moving average, taken strictly before the target date. All six models are evaluated on identical eligible observations in three expanding chronological folds. PCA and scaling are fitted on training data only. Because indicator availability can change eligible dates, the new comparison may differ from the original Ridge experiment; the original results above are retained.
+
+Initial settings: 200 trees, depth 3, learning rate 0.03, row and column sampling 0.8, L1 penalty 0.1, L2 penalty 1.0, seed 2938. These are fixed starting values, not tuned results.
+
+Run:
+
+```bash
+python -m pip install -r requirements.txt
+python -m app.main --csv data/global_financial_markets_2000_Now.csv --xgboost
+```
+
+The workbook includes XGB_fold_metrics, XGB_summary, XGB_predictions and XGB_importance. Gain importance is a model-specific measure, not a causal effect; PCA axes can differ across folds. The comparison uses RMSE, MAE and directional accuracy. No empirical XGBoost results are available yet; synthetic-data tests verify implementation only. Random Forest, RSI, MACD, SHAP and hyperparameter tuning remain future work.

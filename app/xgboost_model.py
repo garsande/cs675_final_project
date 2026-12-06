@@ -1,0 +1,56 @@
+"""Matched-fold comparison of Ridge and XGBoost with causal features."""
+import numpy as np
+import pandas as pd
+from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import Ridge
+from xgboost import XGBRegressor
+from app.forecasting import prepare_forecast_data, score_predictions
+from app.settings import TARGET, Settings
+
+
+def evaluate_xgboost(returns, bands, settings=Settings()):
+    data, own, other = prepare_forecast_data(returns)
+    b = bands.loc[bands.symbol.eq(TARGET)].set_index('date').sort_index()
+    # Strictly earlier observed close; never use target-date prices.
+    # Align using a strict as-of join, including dates absent from the return panel.
+    technical = pd.merge_asof(pd.DataFrame({'date': data.index}),
+        b[['bandwidth_pct', 'price_vs_mean_pct']].reset_index(), on='date',
+        direction='backward', allow_exact_matches=False).set_index('date')
+    data = data.join(technical).replace([np.inf, -np.inf], np.nan).dropna()
+    tech = list(technical.columns)
+    metrics, predictions, importance = [], [], []
+    for fold, (start, end) in enumerate(settings.fold_boundaries, 1):
+        train = data.iloc[:int(len(data)*start)]
+        test = data.iloc[int(len(data)*start):int(len(data)*end)]
+        if len(train)<20 or len(test)<5:
+            raise ValueError('Insufficient observations for XGBoost comparison')
+        scaler = StandardScaler().fit(train[other])
+        pca = PCA(n_components=settings.forecast_components).fit(scaler.transform(train[other]))
+        def features(frame):
+            pc = pd.DataFrame(pca.transform(scaler.transform(frame[other])), index=frame.index,
+                              columns=[f'PC{i+1}' for i in range(settings.forecast_components)])
+            base = frame[own]
+            cross = pd.concat([base, pc], axis=1)
+            return base, cross, pd.concat([cross, frame[tech]], axis=1)
+        a, c, d = features(train)
+        at, ct, dt = features(test)
+        methods = {'Zero return': np.zeros(len(test))}
+        for name, x, xt in [('Single-asset Ridge',a,at), ('PCA + Ridge',c,ct)]:
+            s = StandardScaler().fit(x)
+            methods[name] = Ridge(alpha=settings.ridge_alpha).fit(s.transform(x),train.target).predict(s.transform(xt))
+        for name, x, xt in [('XGBoost returns',a,at), ('XGBoost PCA',c,ct), ('XGBoost PCA Bollinger',d,dt)]:
+            model = XGBRegressor(objective='reg:squarederror', n_estimators=200, max_depth=3,
+                learning_rate=.03, subsample=.8, colsample_bytree=.8, reg_alpha=.1,
+                reg_lambda=1., random_state=2938, n_jobs=1, importance_type='gain', tree_method='hist')
+            model.fit(x, train.target)
+            methods[name] = model.predict(xt)
+            importance.extend(dict(fold=fold, model=name, feature=f, gain=float(v)) for f,v in zip(x.columns,model.feature_importances_))
+        for name, pred in methods.items():
+            score = score_predictions(test.target,pred)
+            if name=='Zero return': score['direction_accuracy_pct']=np.nan
+            metrics.append(dict(fold=fold,model=name,test_start=test.index.min(),test_end=test.index.max(),**score))
+            predictions.append(pd.DataFrame(dict(date=test.index,fold=fold,model=name,actual=test.target.to_numpy(),predicted=pred)))
+    m = pd.DataFrame(metrics)
+    return {'XGB_fold_metrics':m, 'XGB_summary':m.groupby('model',sort=False)[['RMSE','MAE','direction_accuracy_pct']].mean(),
+            'XGB_predictions':pd.concat(predictions,ignore_index=True), 'XGB_importance':pd.DataFrame(importance)}

@@ -79,3 +79,18 @@ def plot_bollinger(bands, output_dir, display_days=180):
         ax.plot(g.date, g.bandwidth_pct, label=symbol)
     ax.set_title('Relative Bollinger band width'); ax.set_ylabel('Band width / rolling mean (%)'); ax.legend(ncol=3); ax.grid(alpha=.2)
     fig.tight_layout(); fig.savefig(output/'bollinger_bandwidth.png', dpi=200); plt.close(fig)
+
+
+def plot_xgboost(tables, output):
+    output = Path(output)
+    for metric in ['RMSE', 'MAE', 'direction_accuracy_pct']:
+        ax = tables['XGB_summary'][metric].dropna().plot.bar(figsize=(11,5))
+        ax.set_ylabel(metric); ax.set_title('Matched chronological folds: '+metric)
+        ax.figure.tight_layout(); ax.figure.savefig(output/f'xgb_{metric}.png',dpi=200); plt.close(ax.figure)
+    imp = tables['XGB_importance'].query("model == 'XGBoost PCA Bollinger'")
+    ax = imp.groupby('feature').gain.mean().sort_values().plot.barh(figsize=(9,6))
+    ax.set_xlabel('Mean normalized gain'); ax.figure.tight_layout()
+    ax.figure.savefig(output/'xgb_importance.png',dpi=200); plt.close(ax.figure)
+    p = tables['XGB_predictions'].query("model == 'XGBoost PCA Bollinger'").sort_values('date')
+    ax = p.set_index('date')[['actual','predicted']].plot(figsize=(12,5))
+    ax.set_ylabel('Return'); ax.figure.tight_layout(); ax.figure.savefig(output/'xgb_predictions.png',dpi=200); plt.close(ax.figure)
