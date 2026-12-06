@@ -559,17 +559,70 @@ The windows are 5, 10 and 20 observed closes. Indicators are calculated on the S
 
 Run `python -m app.main --csv data/global_financial_markets_2000_Now.csv --xgboost`. The workbook includes `Technical_indicators` and the expanded `XGB_summary`; the new `technical_indicators.png` shows RSI, normalized MACD and momentum. Empirical results are pending the dataset run. No claim of improved accuracy is made.
 
-### Extended Ensemble Forecasting and Feature Ablation Results
+## Extended ensemble results (15 models)
 
-The extended empirical experiment evaluated 15 forecasting configurations using Ridge regression, XGBoost, Random Forest, principal component analysis, Bollinger Bands, RSI, MACD, and momentum indicators.
+The user-run dataset experiment produced the following mean outer-fold metrics. These replace the pending status for the technical-indicator experiment above.
 
-XGBoost with historical returns and Bollinger Band features achieved the lowest RMSE of 0.009322, representing an improvement of approximately 1.93% over the zero-return benchmark and 3.45% over single-asset Ridge regression.
+| Model | RMSE | MAE | Direction (%) |
+|---|---:|---:|---:|
+| Zero return | .009505 | .006759 | N/A |
+| Single-asset Ridge | .009655 | .006868 | 53.29173 |
+| PCA + Ridge | .009659 | .006874 | 52.89699 |
+| XGBoost returns | .009434 | .006758 | 51.70604 |
+| XGBoost PCA | .009539 | .006824 | 50.25935 |
+| XGBoost PCA Bollinger | .009370 | .006771 | 53.94686 |
+| XGBoost Bollinger | .009322 | .006752 | 51.96695 |
+| XGBoost indicators | .009424 | .006776 | 51.05091 |
+| XGBoost all features | .009406 | .006787 | 52.89336 |
+| Random Forest returns | .009441 | .006765 | 53.28758 |
+| Random Forest PCA | .009484 | .006773 | 53.41882 |
+| Random Forest Bollinger | .009397 | .006762 | 53.41882 |
+| Random Forest PCA Bollinger | .009427 | .006759 | 53.55109 |
+| Random Forest indicators | .009407 | .006750 | 53.15894 |
+| Random Forest all features | .009395 | .006742 | 52.89544 |
 
-Random Forest incorporating all available feature groups achieved the lowest MAE of 0.006742. Meanwhile, XGBoost combining historical returns, PCA components, and Bollinger Band features achieved the highest directional accuracy of 53.95%.
+XGBoost Bollinger reduced RMSE by approximately 1.93% relative to zero return. Random Forest all features had the lowest MAE; XGBoost PCA Bollinger had the highest directional accuracy. PCA alone worsened RMSE for all three algorithms. Differences are modest and statistical significance is not established.
 
-The feature ablation study revealed that Bollinger Band indicators improved RMSE for both XGBoost and Random Forest. In contrast, incorporating PCA components alone increased prediction error across all three learning algorithms. These findings demonstrate that dimensionality reduction based on explained variance does not necessarily preserve information relevant to financial forecasting.
+## Nested hyperparameter optimization
 
-Random Forest also exhibited relatively consistent directional accuracy across different feature configurations, ranging from 52.90% to 53.55%.
+Each of the twelve ensemble configurations receives a separate randomized search within each of three outer training windows. Three expanding inner splits select parameters by mean validation RMSE. A scikit-learn pipeline fits cross-market standardization and PCA separately inside each inner training split, then refits on the full outer training window. The outer test data are not used for parameter selection. All 27 configurations share the same eligible observations and outer folds. Earlier test results informed this extension, so the outer results are exploratory rather than a completely untouched final holdout.
 
-Overall, the findings suggest that carefully selected technical indicators and nonlinear ensemble models may provide incremental predictive value. However, the improvements remain modest. Hyperparameter optimization, statistical significance testing, and additional out-of-sample evaluation are required to establish the robustness of these findings.
+Default: 12 candidates per search, seed 2938, one worker. XGBoost searches tree count, depth, learning rate, row and column sampling, L1/L2 penalties and minimum child weight. Random Forest searches tree count, depth, minimum leaf and split sizes and feature fraction.
 
+```bash
+python -m app.main --csv data/global_financial_markets_2000_Now.csv --tune --n-iter 12 --output results_tuned
+```
+
+The `--tune` flag enables the ensemble experiment automatically. Without it, `--xgboost` retains the 15-model experiment. `Tuning_parameters` records each fold's selected parameters and inner validation RMSE; `Tuning_comparison` records paired mean outer RMSE and percentage improvement. `tuning_comparison.png` visualizes paired errors. Existing importance sheets remain for untuned models only.
+
+Tuned empirical results are pending. The full synthetic test suite did not finish within the execution time available; do not treat this extension as fully verified until local tests complete.
+
+## Hyperparameter optimization: empirical results
+
+The supplied 27-model experiment showed RMSE improvement in 8 of 12 tuned configurations and directional improvement in 11 of 12. XGBoost Bollinger tuned achieved RMSE 0.009269646 (approximately 2.48% below the zero-return benchmark of 0.009505). XGBoost returns tuned achieved the lowest reported MAE (0.006664). Random Forest PCA tuned achieved the highest reported directional accuracy (55.2654%), essentially tied with XGBoost all features tuned (55.2649%). These are exploratory results, not independent evidence of statistical significance or profitability.
+
+## SHAP explainability
+
+TreeSHAP decomposes each fitted tree ensemble prediction into its expected value and feature contributions:
+
+$$
+\boxed{f(x)=\phi_0+\sum_{j=1}^{p}\phi_j}
+$$
+
+The implementation explains six selected tuned configurations using their refitted outer-training pipelines and up to 100 evenly spaced held-out observations per fold. Tree-path-dependent SHAP uses training path statistics rather than a separate background dataset. The transformed PCA coordinates are explained, not the original market instruments. PCA loadings and signs can vary across folds, so importance is reported separately by fold. SHAP measures model attribution, not causal effects.
+
+Global importance within each fold is calculated as:
+
+$$
+\boxed{I_j=\frac{1}{n}\sum_{i=1}^{n}|\phi_{ij}|}
+$$
+
+The workbook includes `SHAP_values` and `SHAP_importance`; plots include beeswarm, importance, waterfall (last sampled observation), and dependence (highest mean absolute attribution) for each selected model and fold. The implementation checks that contributions plus the baseline reconstruct the prediction. Actual SHAP results remain pending execution on the financial dataset.
+
+Install `shap==0.50.0` in a compatible Python environment and run:
+
+```bash
+python -m app.main --csv data/global_financial_markets_2000_Now.csv --shap --n-iter 12 --shap-limit 100 --output results_shap
+```
+
+The command repeats nested tuning; use the same dataset, software versions and search settings as the prior experiment for comparability. Two synthetic additivity tests passed; the full financial pipeline has not been rerun here.

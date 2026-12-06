@@ -8,7 +8,9 @@ from app.reports import export_results, plot_bollinger
 from app.bollinger import calculate_bands
 
 
-def run(csv_path: str, output_dir: str = 'results', xgboost: bool = False):
+def run(csv_path: str, output_dir: str = 'results', xgboost: bool = False, tune: bool = False, n_iter: int = 12, explain: bool = False, shap_limit: int = 100):
+    tune = tune or explain
+    xgboost = xgboost or tune
     returns = load_returns(csv_path)
     tables = {'Returns': returns}
     tables.update(describe_returns(returns))
@@ -17,7 +19,7 @@ def run(csv_path: str, output_dir: str = 'results', xgboost: bool = False):
     bands = calculate_bands(csv_path)
     if xgboost:
         from app.xgboost_model import evaluate_xgboost
-        tables.update(evaluate_xgboost(returns, bands))
+        tables.update(evaluate_xgboost(returns, bands, tune=tune, n_iter=n_iter, explain=explain, shap_limit=shap_limit))
     output = export_results(tables, output_dir)
     bands.to_csv(output / "bollinger_values.csv", index=False)
     plot_bollinger(bands, output)
@@ -25,6 +27,9 @@ def run(csv_path: str, output_dir: str = 'results', xgboost: bool = False):
         from app.reports import plot_xgboost
         plot_xgboost(tables, output)
         print(tables['XGB_summary'].round(6))
+    if explain:
+        from app.explainability import plot_shap
+        plot_shap(tables["SHAP_values"], output)
     print(f'Analyzed {len(returns)} aligned return observations.')
     print('\nPCA explained variance (%):\n', tables['PCA_variance'].round(3))
     print('\nOut-of-sample model comparison:\n', tables['Model_summary'].round(6))
@@ -37,8 +42,12 @@ def main():
     parser.add_argument('--csv', required=True, help='Path to Kaggle CSV')
     parser.add_argument('--output', default='results', help='Output folder')
     parser.add_argument('--xgboost', action='store_true', help='Run extended model comparison')
+    parser.add_argument("--tune", action="store_true", help="Run nested hyperparameter search")
+    parser.add_argument("--n-iter", type=int, default=12, help="Candidates per search")
+    parser.add_argument("--shap", action="store_true", help="Explain selected tuned models")
+    parser.add_argument("--shap-limit", type=int, default=100, help="Maximum explained observations per model/fold")
     args = parser.parse_args()
-    run(args.csv, args.output, args.xgboost)
+    run(args.csv, args.output, args.xgboost, args.tune, args.n_iter, args.shap, args.shap_limit)
 
 
 if __name__ == '__main__':
