@@ -626,3 +626,29 @@ python -m app.main --csv data/global_financial_markets_2000_Now.csv --shap --n-i
 ```
 
 The command repeats nested tuning; use the same dataset, software versions and search settings as the prior experiment for comparability. Two synthetic additivity tests passed; the full financial pipeline has not been rerun here.
+
+## Final SHAP and statistical evaluation
+
+The full uploaded workbook contains 27 models, 760 matched held-out dates, 1,800 SHAP explanations and 18,300 feature contributions. The final evaluation uses recorded forecasts without retraining. The primary loss differential is squared zero-return error minus squared model error. The Diebold–Mariano-style statistic uses Bartlett-weighted Newey–West long-run variance and two-sided normal p-values, with lag 5 primary and lags 0 and 10 sensitivity checks. Holm adjustment is applied separately to the 26 comparisons at each lag.
+
+$$
+\boxed{d_t=y_t^2-(y_t-\hat y_t)^2}
+$$
+
+Paired circular block bootstrap (2,000 replicates, block length 10, seed 2938) resamples within each outer fold and estimates pointwise 95% percentile intervals for pooled RMSE reduction and directional accuracy difference versus always-up. Pooled RMSE differs from the earlier equally weighted mean of fold RMSEs. Rolling RMSE uses 60 aligned observations, including across adjacent fold boundaries. Always-up predicts a strictly positive sign; zero actual returns count as incorrect for that benchmark.
+
+| Model | Pooled RMSE | RMSE reduction | 95% interval (approx.) |
+|---|---:|---:|---:|
+| XGBoost Bollinger tuned | .009336 | .000268 | [-.000032, .000726] |
+| XGBoost returns tuned | .009351 | .000253 | [-.000030, .000657] |
+| Random Forest Bollinger tuned | .009352 | .000251 | [-.000117, .000826] |
+
+No model has a strictly positive RMSE-reduction interval or directional improvement interval. Minimum unadjusted p-values at lags 0, 5 and 10 are .136543, .174697 and .143610; all Holm-adjusted p-values equal 1. Always-up pooled accuracy is 55%; Random Forest PCA tuned and XGBoost all features tuned both achieve 55.2632%. The evidence does not establish superior expected forecasting loss or directional accuracy. These results are exploratory: the same outer test periods informed model development, the HAC test is asymptotic, and the bootstrap intervals are conditional on recorded forecasts, not simultaneous or inclusive of model-fitting uncertainty. No profitability claim is made.
+
+Run the standalone evaluator without repeating tuning:
+
+```bash
+python -m app.statistical_tests --workbook results_shap_final/financial_market_analysis.xlsx --output results_statistics
+```
+
+Alternatively add `--statistical` to the existing full pipeline command. The standalone evaluator produces `statistical_evaluation.xlsx` and four graphs. Two new synthetic tests passed and the standalone evaluator ran successfully on the uploaded full workbook. The complete CSV-to-report pipeline was not rerun here.
