@@ -1,0 +1,1 @@
+Final empirical outputs from the supplied full SHAP workbook and statistical evaluator. Additional summary charts are derived from workbook sheets. Raw Kaggle data and intermediate runs are excluded. See repository REPORT.md for methodology.

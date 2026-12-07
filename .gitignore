@@ -4,3 +4,7 @@ __pycache__/
 results/
 data/*.csv
 *.pyc
+results/
+results_*/
+!results_submission/
+!results_submission/**
