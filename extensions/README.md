@@ -9,6 +9,13 @@ Three of the professor's optional projects (lecture of 9 December 2026), run on 
 | `P2_compressing_a_trading_day.ipynb` | Does an autoencoder reconstruct a day of 25 market returns better than PCA at the same k? | No: within ±3% of PCA at k = 1–10; worse with crypto |
 | `P5_reconstruction_error_volatility.ipynb` | Does reconstruction error add to a recent-volatility forecast of next week's volatility? | No: MAE 0.3807% → 0.3806%, p = 0.72 |
 
+## CS675 mini project extension tasks
+ 1. Forecasting five-day market direction
+ 2. Compressing a trading day
+ 3. Finding groups of stocks
+ 4. Recovering missing or noisy returns
+ 5. Reconstruction error and future volatility
+
 ## Run
 Colab or Jupyter, Python 3.10+:
 ```

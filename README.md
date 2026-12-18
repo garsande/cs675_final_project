@@ -1,7 +1,7 @@
 # Global Financial Markets — Machine Learning and Forecasting
 
 **Course:** DS675 – Machine Learning  
-**Author:** Sandeep Garg
+**Authors:** Sandeep Garg, Rajaram Patil, Kundan Singh, Joseph Strong
 
 ## Project Overview
 
